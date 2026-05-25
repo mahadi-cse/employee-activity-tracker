@@ -17,6 +17,48 @@ A real-time employee work activity monitoring system consisting of a Chrome Exte
 - **Server**: Node.js, Express, Prisma ORM, and PostgreSQL.
 - **Client**: Next.js 15 (App Router) with a premium CSS-driven UI.
 
+```mermaid
+flowchart TD
+    Ext["🧩 Chrome Extension \n (Manifest V3)"]
+    API["⚙️ Node.js API \n (Express)"]
+    DB["🗄️ PostgreSQL \n (Prisma ORM)"]
+    Dash["📊 Next.js Dashboard \n (Client)"]
+    
+    Ext -- "Syncs Activity \n POST /api/..." --> API
+    Dash -- "Fetches Data \n GET /api/..." --> API
+    API -- "Reads/Writes" --> DB
+
+    classDef normalStyle stroke:#4f46e5,stroke-width:2px,fill:#e0e7ff,color:#1e1b4b;
+    classDef successStyle stroke:#10b981,stroke-width:2px,fill:#d1fae5,color:#064e3b;
+    classDef errStyle stroke:#f59e0b,stroke-width:2px,fill:#fef3c7,color:#78350f;
+
+    class Ext,Dash normalStyle;
+    class API successStyle;
+    class DB errStyle;
+```
+
+## 📂 Project Structure
+
+```text
+employee-activity-tracker/
+├── client/                 # Next.js 15 App Router (Dashboard)
+│   ├── app/                # Pages & Routes
+│   ├── modules/            # Domain-specific components
+│   └── public/             # Static assets
+├── server/                 # Node.js + Express API
+│   ├── index.js            # API entry point
+│   ├── jobs/               # Background processes
+│   ├── lib/                # Shared utilities
+│   ├── modules/            # API endpoints & business logic
+│   ├── prisma/             # Database schema & migrations
+│   └── tests/              # Backend tests
+└── extension/              # Chrome Extension
+    ├── background.js       # Core tracking logic (chrome.idle)
+    ├── manifest.json       # V3 Configuration
+    ├── popup.html/js       # Main UI extension popup
+    └── setup.html/js       # Initial configuration UI
+```
+
 ## 🛠️ Setup Instructions
 
 ### 1. Server Setup
