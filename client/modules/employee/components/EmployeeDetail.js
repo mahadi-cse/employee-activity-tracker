@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import api from '@/lib/api';
 
 export default function EmployeeDetail() {
   const { id } = useParams();
@@ -14,13 +15,13 @@ export default function EmployeeDetail() {
   const fetchLogs = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`http://localhost:3001/api/employees/${id}/logs?date=${selectedDate}`);
-      const data = await res.json();
-      setLogs(data);
+      const res = await api.get(`/employees/${id}/logs`, {
+        params: { date: selectedDate }
+      });
+      setLogs(res.data);
 
-      const histRes = await fetch(`http://localhost:3001/api/employees/${id}/history`);
-      const histData = await histRes.json();
-      setHistory(histData);
+      const histRes = await api.get(`/employees/${id}/history`);
+      setHistory(histRes.data);
     } catch (error) {
       console.error('Failed to fetch data:', error);
     } finally {

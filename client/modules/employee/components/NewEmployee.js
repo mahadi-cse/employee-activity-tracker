@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import api from '@/lib/api';
 
 export default function NewEmployee() {
   const [name, setName] = useState('');
@@ -14,13 +15,8 @@ export default function NewEmployee() {
     setLoading(true);
 
     try {
-      const res = await fetch('http://localhost:3001/api/employees', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, role }),
-      });
-      const data = await res.json();
-      setCreatedEmployee(data);
+      const res = await api.post('/employees', { name, role });
+      setCreatedEmployee(res.data);
     } catch (error) {
       alert('Failed to create employee');
     } finally {

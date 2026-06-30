@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import api from '@/lib/api';
 
 export default function Dashboard() {
   const [employees, setEmployees] = useState([]);
@@ -9,9 +10,8 @@ export default function Dashboard() {
 
   const fetchEmployees = async () => {
     try {
-      const res = await fetch('http://localhost:3001/api/employees');
-      const data = await res.json();
-      setEmployees(data);
+      const res = await api.get('/employees');
+      setEmployees(res.data);
     } catch (error) {
       console.error('Failed to fetch employees:', error);
     } finally {

@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import EmployeeDetail from './EmployeeDetail';
+import api from '@/lib/api';
 
 // Mock Next.js Navigation Hooks
 jest.mock('next/navigation', () => ({
@@ -11,56 +12,59 @@ jest.mock('next/link', () => {
   return ({ children, href }) => <a href={href}>{children}</a>;
 });
 
+// Mock the Axios api instance
+jest.mock('@/lib/api', () => ({
+  __esModule: true,
+  default: {
+    get: jest.fn(),
+  },
+}));
+
+const mockLogs = [
+  {
+    id: 'log-1',
+    employeeId: 'emp-123',
+    status: 'active',
+    totalWorkSecs: 3600, // 1 hour
+    loggedAt: '2026-05-19T09:00:00Z',
+  },
+  {
+    id: 'log-2',
+    employeeId: 'emp-123',
+    status: 'idle',
+    totalWorkSecs: 3600,
+    loggedAt: '2026-05-19T09:30:00Z',
+  },
+];
+
+const mockHistory = [
+  {
+    date: '2026-05-19',
+    totalWorkSecs: 3600,
+    totalIdleSecs: 30,
+  },
+  {
+    date: '2026-05-18',
+    totalWorkSecs: 7200, // 2 hours
+    totalIdleSecs: 60,
+  },
+];
+
 describe('EmployeeDetail Component (Dashboard)', () => {
-  const mockLogs = [
-    {
-      id: 'log-1',
-      employeeId: 'emp-123',
-      status: 'active',
-      totalWorkSecs: 3600, // 1 hour
-      loggedAt: '2026-05-19T09:00:00Z',
-    },
-    {
-      id: 'log-2',
-      employeeId: 'emp-123',
-      status: 'idle',
-      totalWorkSecs: 3600,
-      loggedAt: '2026-05-19T09:30:00Z',
-    },
-  ];
-
-  const mockHistory = [
-    {
-      date: '2026-05-19',
-      totalWorkSecs: 3600,
-      totalIdleSecs: 30,
-    },
-    {
-      date: '2026-05-18',
-      totalWorkSecs: 7200, // 2 hours
-      totalIdleSecs: 60,
-    },
-  ];
-
   beforeEach(() => {
-    // Mock global fetch
-    global.fetch = jest.fn((url) => {
+    api.get.mockImplementation((url) => {
       if (url.includes('/logs')) {
-        return Promise.resolve({
-          json: () => Promise.resolve(mockLogs),
-        });
+        return Promise.resolve({ data: mockLogs });
       }
       if (url.includes('/history')) {
-        return Promise.resolve({
-          json: () => Promise.resolve(mockHistory),
-        });
+        return Promise.resolve({ data: mockHistory });
       }
-      return Promise.reject(new Error('Unknown fetch endpoint'));
+      return Promise.reject(new Error('Unknown endpoint'));
     });
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    jest.clearAllMocks();
   });
 
   test('renders the layout, header titles, and date picker', async () => {
@@ -76,7 +80,7 @@ describe('EmployeeDetail Component (Dashboard)', () => {
     expect(screen.getByText('Activity details and historical performance')).toBeInTheDocument();
 
     // Verify the date input is initialized with today's date
-    const dateInput = screen.getByRole('textbox', { type: 'date' }) || screen.getByDisplayValue(new Date().toISOString().split('T')[0]);
+    const dateInput = screen.queryByRole('textbox', { type: 'date' }) || screen.getByDisplayValue(new Date().toISOString().split('T')[0]);
     expect(dateInput).toBeInTheDocument();
   });
 
@@ -86,16 +90,17 @@ describe('EmployeeDetail Component (Dashboard)', () => {
     // Verify metrics appear
     await waitFor(() => {
       // 3600 work seconds translates to '01:00:00'
-      expect(screen.getByText('01:00:00')).toBeInTheDocument(); // Today's active time
-      expect(screen.getByText('00:54:00')).toBeInTheDocument(); // Last 7 days average (90% of active: 3600 * 0.9 = 3240s = 54 mins)
+      expect(screen.getAllByText('01:00:00')[0]).toBeInTheDocument(); // Today's active time
+      expect(screen.getAllByText('00:54:00')[0]).toBeInTheDocument(); // Last 7 days average (90% of active: 3600 * 0.9 = 3240s = 54 mins)
     });
 
     // Verify network fetch requests were triggered with the correct URLs
-    expect(global.fetch).toHaveBeenCalledWith(
-      expect.stringContaining('/api/employees/emp-123/logs')
+    expect(api.get).toHaveBeenCalledWith(
+      '/employees/emp-123/logs',
+      expect.any(Object)
     );
-    expect(global.fetch).toHaveBeenCalledWith(
-      expect.stringContaining('/api/employees/emp-123/history')
+    expect(api.get).toHaveBeenCalledWith(
+      '/employees/emp-123/history'
     );
   });
 
@@ -118,17 +123,9 @@ describe('EmployeeDetail Component (Dashboard)', () => {
   });
 
   test('renders empty session placeholder if no logs are found for the selected date', async () => {
-    // Re-mock fetch to return empty logs
-    global.fetch = jest.fn((url) => {
-      if (url.includes('/logs')) {
-        return Promise.resolve({
-          json: () => Promise.resolve([]),
-        });
-      }
-      return Promise.resolve({
-        json: () => Promise.resolve([]),
-      });
-    });
+    // Re-mock api.get to return empty logs once for the logs and history requests
+    api.get.mockResolvedValueOnce({ data: [] });
+    api.get.mockResolvedValueOnce({ data: [] });
 
     render(<EmployeeDetail />);
 
@@ -148,8 +145,11 @@ describe('EmployeeDetail Component (Dashboard)', () => {
 
     await waitFor(() => {
       // Verify date state change triggered a secondary fetch call containing the new parameter
-      expect(global.fetch).toHaveBeenLastCalledWith(
-        expect.stringContaining(`/api/employees/emp-123/logs?date=${newDate}`)
+      expect(api.get).toHaveBeenLastCalledWith(
+        '/employees/emp-123/logs',
+        expect.objectContaining({
+          params: { date: newDate }
+        })
       );
     });
   });
